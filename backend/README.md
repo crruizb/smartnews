@@ -22,6 +22,26 @@ mvn spring-boot:run
 - Java 21
 - Spring Boot 3.4.4
 
+## Database access
+
+SmartNews uses Spring JDBC/JPA for database access. Before deploying V012,
+check that the configured JDBC role owns the SmartNews tables, the Flyway
+history table and the contributions ID sequence. Flyway and the application
+use the same credentials. A separate runtime role would need its own grants
+and RLS policies.
+
+V011 and V012 enable row-level security without adding client policies.
+The `afterMigrate.sql` callback enables RLS on the Flyway history table
+after Flyway releases its migration lock.
+V012 revokes direct table and sequence privileges from PUBLIC and from
+the Supabase roles `anon` and `authenticated` when present. Review any
+existing custom policies and inherited permissions separately. For new
+tables, enable RLS and review grants in the migration that creates them.
+
+In Supabase, review automatic grants for new tables and disable the Data API
+if no other application in the project needs it. These project-wide settings
+are managed outside Flyway.
+
 ## Recommendation processing
 
 Run `mvn clean verify` with Docker running. The integration suite starts an isolated
