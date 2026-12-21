@@ -1,0 +1,20 @@
+# Copy to application-local.yml and fill in. The real file is git-ignored and never packaged (it lives outside src/main/resources).
+# Imported by application.yml when present; production uses environment variables.
+spring:
+  ai:
+    openai:
+      api-key: sk-...
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ...apps.googleusercontent.com
+            client-secret: GOCSPX-...
+
+# Optional dashboard access. Configure a private JWT signing key and approved Google emails.
+# jwt:
+#   secret: ${JWT_SECRET}
+# app:
+#   analytics:
+#     admins: ${ANALYTICS_ADMIN_EMAILS:}

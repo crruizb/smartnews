@@ -3,7 +3,7 @@ name: smartnews-backend
 
 services:
   postgres-smart-news:
-    image: postgres
+    image: pgvector/pgvector:pg18
     environment:
       - POSTGRES_USER=user
       - POSTGRES_PASSWORD=user

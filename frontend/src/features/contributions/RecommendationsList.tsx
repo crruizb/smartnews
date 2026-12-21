@@ -1,18 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { useRecommendations } from "./useContributions";
-import { useInfiniteScroll } from "./useInfiniteScroll";
 import ContributionGrid from "./ContributionGrid";
-import { EmptyState, LoadMoreButton } from "./FeedStates";
+import { EmptyState } from "./FeedStates";
 
 export default function RecommendationsList() {
   const { t } = useTranslation();
-  const { data, fetchNextPage, hasNextPage, isPending, isFetching, error } =
-    useRecommendations();
-
-  useInfiniteScroll(hasNextPage, fetchNextPage, isFetching);
-
-  const items = data?.pages.flatMap((page) => page.content) ?? [];
+  const { items, isPending, error } = useRecommendations();
 
   if (error || (!isPending && items.length === 0)) {
     return (
@@ -27,12 +21,5 @@ export default function RecommendationsList() {
     );
   }
 
-  return (
-    <div className="flex flex-col">
-      <ContributionGrid items={items} isLoading={isPending} skeletonCount={3} />
-      {hasNextPage && !isPending && (
-        <LoadMoreButton onClick={() => fetchNextPage()} />
-      )}
-    </div>
-  );
+  return <ContributionGrid items={items} isLoading={isPending} skeletonCount={3} />;
 }

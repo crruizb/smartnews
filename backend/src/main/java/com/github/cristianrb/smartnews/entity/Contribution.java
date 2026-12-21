@@ -19,6 +19,8 @@ public class Contribution {
     private String sourceUrl;
     private Integer vote;
     private String country;
+    /** Why this article was recommended; only set on recommendations. */
+    private String reason;
 
     public Contribution(Integer id, String title, String pubDate) {
         this.id = id;
@@ -60,6 +62,7 @@ public class Contribution {
         this.sourceUrl = contribution.sourceUrl;
         this.vote = contribution.getVote();
         this.country = contribution.country;
+        this.reason = contribution.reason;
     }
 
     public int getId() {
@@ -148,6 +151,14 @@ public class Contribution {
 
     public void setCountry(String country) {
         this.country = country;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
     }
 
     public Integer getVote() {

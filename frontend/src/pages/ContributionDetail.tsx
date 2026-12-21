@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router";
+import { Link, useParams, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Clock, ExternalLink, Share2 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -30,6 +30,7 @@ function DetailSkeleton() {
 function ContributionDetail() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
+  const { state } = useLocation();
   const contributionId = Number(id);
   const hasValidId = Number.isFinite(contributionId);
   const { data: contribution, error, isPending } = useContribution(contributionId);
@@ -170,6 +171,7 @@ function ContributionDetail() {
               <StarRate
                 rating={contribution.vote ?? 0}
                 newsId={contribution.id}
+                visit={state?.visit}
               />
 
               <div className="ml-auto flex items-center gap-2">

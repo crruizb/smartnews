@@ -14,13 +14,23 @@ import java.io.IOException;
 public class CORSFilter implements Filter {
 
 
+    @org.springframework.beans.factory.annotation.Value("${app.frontendURL}")
+    private String frontend;
+
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) throws IOException, ServletException {
 
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
 
-        response.setHeader("Access-Control-Allow-Origin", request.getHeader("Origin"));
+        String origin = request.getHeader("Origin");
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (origin != null && (path.startsWith("/api/admin/") || path.startsWith("/api/recommendations/events"))
+                && !origin.equals(frontend.replaceFirst("/+$", ""))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        response.setHeader("Access-Control-Allow-Origin", origin);
         response.setHeader("Access-Control-Allow-Credentials", "true");
         response.setHeader("Access-Control-Allow-Methods", "POST, GET, PUT, OPTIONS, DELETE");
         response.setHeader("Access-Control-Max-Age", "3600");

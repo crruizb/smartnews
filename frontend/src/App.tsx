@@ -6,6 +6,9 @@ import ContributionDetail from "./pages/ContributionDetail";
 import AppLayout from "./ui/AppLayout";
 import { Toaster } from "react-hot-toast";
 
+import { lazy, Suspense } from "react";
+
+const Analytics = lazy(() => import("./pages/Analytics"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -22,6 +25,9 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<AppLayout />}>
+            <Route path="/admin/analytics" element={
+              <Suspense fallback={<div className="container-page py-12">…</div>}><Analytics /></Suspense>
+            } />
             <Route index element={<Navigate replace to="contributions" />} />
             <Route path="/contributions" element={<Contributions />} />
             <Route path="/contributions/:id" element={<ContributionDetail />} />

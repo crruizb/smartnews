@@ -38,7 +38,7 @@ public class ContributionsMapper {
         cont.setSource(contDAO.getSource());
         cont.setSourceUrl(contDAO.getSourceUrl());
         cont.setCountry(contDAO.getCountry());
-        cont.setCategories(Arrays.asList(contDAO.getCategories().split(",")));
+        cont.setCategories(contDAO.getCategories() == null ? java.util.List.of() : Arrays.asList(contDAO.getCategories().split(",")));
         return cont;
     }
 }

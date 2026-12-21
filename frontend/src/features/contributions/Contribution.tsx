@@ -1,4 +1,6 @@
+import { useRecommendationTracking } from "./useRecommendationTracking";
 import { Link } from "react-router";
+import { Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ApiContribution } from "../../types";
 import StarRate from "../../ui/StarRate";
@@ -22,13 +24,18 @@ export default function Contribution({ contribution }: Props) {
     categories,
     pubDate,
     vote,
+    reason,
   } = contribution;
 
+  const tracking = useRecommendationTracking(contribution.visit, id);
   const visibleCategories = categories.filter(Boolean).slice(0, 2);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift">
+    <article ref={tracking.ref} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift">
       <Link
+        state={{ visit: contribution.visit }}
+        onClick={tracking.click}
+        onAuxClick={(event) => { if (event.button === 1) tracking.click(); }}
         to={`/contributions/${id}`}
         className="flex flex-1 flex-col focus-visible:outline-none"
       >
@@ -57,6 +64,13 @@ export default function Contribution({ contribution }: Props) {
             </time>
           </div>
 
+          {reason && (
+            <p className="flex items-start gap-1.5 text-xs font-medium leading-snug text-accent-strong">
+              <Sparkles className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{reason}</span>
+            </p>
+          )}
+
           <h2 className="font-display text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-accent-strong">
             {title}
           </h2>
@@ -70,7 +84,7 @@ export default function Contribution({ contribution }: Props) {
       </Link>
 
       <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-4">
-        <StarRate rating={vote ?? 0} newsId={id} />
+        <StarRate rating={vote ?? 0} newsId={id} visit={contribution.visit} />
         {visibleCategories.length > 0 && (
           <div className="flex justify-end gap-1.5 overflow-hidden">
             {visibleCategories.map((category) => (

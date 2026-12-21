@@ -1,38 +1,39 @@
 package com.github.cristianrb.smartnews.service.contributions;
 
-import com.github.cristianrb.smartnews.entity.ContributionDAO;
-import com.github.cristianrb.smartnews.entity.UserContributionDAO;
-import com.github.cristianrb.smartnews.entity.UserDAO;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.github.cristianrb.smartnews.repository.RecommendationsRepository;
+import com.github.cristianrb.smartnews.repository.UserContributionRepository;
+import com.github.cristianrb.smartnews.repository.UsersRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.Principal;
-import java.util.HashSet;
-import java.util.Optional;
-import java.util.Set;
 
 @Service
 public class UserContributionImpl implements UserContributionService {
 
-    @Autowired
-    private ContributionsService contributionsService;
-    @Autowired
-    private UsersService usersService;
+    public record VoteSaved(String userId) {}
 
-    @Override
-    public void voteContribution(int vote, int contributionId, Principal principal) {
-        if (vote > 5) vote = 5;
-        else if (vote < 0) vote = 0;
-        ContributionDAO contributionDAO = contributionsService.getContributionById(contributionId);
-        Optional<UserDAO> optionalUser = usersService.getUser(principal.getName());
-        UserDAO user = optionalUser.orElseGet(() -> new UserDAO(principal.getName()));
-        Set<UserContributionDAO> contributionsVisited = user.getContributionsVisited();
-        if (contributionsVisited == null) {
-            contributionsVisited = new HashSet<>();
-            user.setContributionsVisited(contributionsVisited);
-        }
-        contributionsVisited.add(new UserContributionDAO(user, contributionDAO, vote));
-        usersService.saveUser(user);
+    private final UsersRepository users;
+    private final UserContributionRepository votes;
+    private final RecommendationsRepository recommendations;
+    private final ApplicationEventPublisher events;
+
+    public UserContributionImpl(UsersRepository users, UserContributionRepository votes,
+                                RecommendationsRepository recommendations, ApplicationEventPublisher events) {
+        this.users = users;
+        this.votes = votes;
+        this.recommendations = recommendations;
+        this.events = events;
     }
 
+    @Override
+    @Transactional
+    public void voteContribution(int vote, int contributionId, Principal principal) {
+        String userId = principal.getName();
+        users.ensureAndLock(userId);
+        votes.upsertVote(userId, contributionId, Math.clamp(vote, 0, 5), System.currentTimeMillis());
+        recommendations.deleteByUserId(userId);
+        events.publishEvent(new VoteSaved(userId));
+    }
 }

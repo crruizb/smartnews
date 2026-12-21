@@ -57,12 +57,12 @@ public class JwtTokenFilter extends OncePerRequestFilter {
             }
         }
         String accessToken = cookieMap.get("accessToken");
-        if (accessToken != null) {
+        if (accessToken != null && jwtTokenProvider.validateToken(accessToken)) {
             return accessToken;
         }
 
         String refreshToken = cookieMap.get("refreshToken");
-        if (jwtTokenProvider.validateToken(refreshToken)) {
+        if (jwtTokenProvider.validateToken(refreshToken) && "refresh".equals(jwtTokenProvider.getTokenType(refreshToken))) {
             String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
             Collection<? extends GrantedAuthority> authorities = jwtTokenProvider.getAuthorities(refreshToken);
 
@@ -71,6 +71,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
             String newAccessToken = jwtTokenProvider.generateAccessToken(authentication);
             cookieHelper.setCookie(response, "accessToken", newAccessToken, JwtTokenProvider.accessTokenValidity, true);
+            return newAccessToken;
         }
 
         return null;

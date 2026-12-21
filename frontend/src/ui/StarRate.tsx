@@ -5,13 +5,14 @@ import { useVoteContribution } from "../features/contributions/useContributions"
 interface Props {
   rating: number;
   newsId: number;
+  visit?: string;
 }
 
-export default function StarRate({ rating, newsId }: Props) {
+export default function StarRate({ rating, newsId, visit }: Props) {
   const [vote, setVote] = useState(rating);
   const { voteNews } = useVoteContribution();
   const handleSetRating = (vote: number) => {
-    voteNews({ id: newsId, rating: vote });
+    voteNews({ id: newsId, rating: vote, visit });
   };
 
   return (

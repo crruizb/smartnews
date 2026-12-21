@@ -2,7 +2,9 @@ package com.github.cristianrb.smartnews.rest;
 
 import com.github.cristianrb.smartnews.service.ai.RecommendationsService;
 import com.github.cristianrb.smartnews.entity.*;
-import com.github.cristianrb.smartnews.errors.RecommendationsException;
+import java.time.Instant;
+import java.util.UUID;
+import com.github.cristianrb.smartnews.service.analytics.AnalyticsRecorder;
 import com.github.cristianrb.smartnews.service.contributions.ContributionsMapper;
 import com.github.cristianrb.smartnews.service.contributions.ContributionsService;
 import com.github.cristianrb.smartnews.service.contributions.UserContributionService;
@@ -25,23 +27,28 @@ import java.util.Map;
 @RequestMapping("/api")
 public class ContributionController {
 
+    private final AnalyticsRecorder analytics;
     private final ContributionsService contributionsService;
     private final UsersService usersService;
     private final UserContributionService usersContributionService;
-    private final RecommendationsService aiRecommendationsService;
     private static final int PAGE_SIZE = 12;
+    /**
+     * Recommendations are served as a single page: a background LLM re-rank may
+     * reorder the stored list, and paging over a list that changes between
+     * requests would skip or repeat articles. Must be >= app.recommendations.size.
+     */
+    private static final int RECOMMENDATIONS_PAGE_SIZE = 100;
     private final RecommendationsService recommendationsService;
 
     @Autowired
     public ContributionController(ContributionsService contributionsService,
                                   UsersService usersService,
                                   UserContributionService usersContributionService,
-                                  RecommendationsService aiRecommendationsService,
-                                  RecommendationsService recommendationsService) {
+                                  RecommendationsService recommendationsService, AnalyticsRecorder analytics) {
+        this.analytics = analytics;
         this.contributionsService = contributionsService;
         this.usersService = usersService;
         this.usersContributionService = usersContributionService;
-        this.aiRecommendationsService = aiRecommendationsService;
         this.recommendationsService = recommendationsService;
     }
 
@@ -85,18 +92,37 @@ public class ContributionController {
         return contribution;
     }
 
-    @GetMapping("/recommendations")
-    public Page<Contribution> getFeed(@RequestParam(name = "page", defaultValue = "0") Integer page,
-                                      Principal principal) {
-        if (usersService.getUser(principal.getName()).isPresent()) {
-                User user = new User(principal.getName());
-                List<Contribution> contributionList = recommendationsService.recommendations(user);
+    public static class RecommendationPage extends PageImpl<Contribution> {
+        private final UUID visit;
+        private final Instant generatedAt;
+        private final boolean pending;
 
-                Pageable pageable = PageRequest.of(page, PAGE_SIZE);
-                return toPage(contributionList, pageable);
+        RecommendationPage(Page<Contribution> page, RecommendationsService.Snapshot snapshot, UUID visit) {
+            super(page.getContent(), page.getPageable(), page.getTotalElements());
+            this.visit = visit;
+            this.generatedAt = snapshot.generatedAt();
+            this.pending = snapshot.pending();
         }
-        throw new RecommendationsException("There are no possible recommendations. Try to rate some contribution before.");
 
+        public UUID getVisit() { return visit; }
+        public String getGeneratedAt() { return generatedAt.toString(); }
+        public boolean isPending() { return pending; }
+    }
+
+    @GetMapping("/recommendations")
+    public RecommendationPage getFeed(@RequestParam(name = "page", defaultValue = "0") Integer page,
+                                      Principal principal) {
+        long start = System.nanoTime();
+        var snapshot = recommendationsService.recommendations(new User(principal.getName()));
+        Pageable pageable = PageRequest.of(page, Math.max(RECOMMENDATIONS_PAGE_SIZE, snapshot.articles().size()));
+        var result = toPage(snapshot.articles(), pageable);
+        UUID visit = page == 0 ? analytics.visit(principal.getName(), snapshot, result.getContent(), start) : null;
+        return new RecommendationPage(result, snapshot, visit);
+    }
+
+    @GetMapping("/recommendations/reasons")
+    public RecommendationsService.Reasons reasons(@RequestParam Instant generatedAt, Principal principal) {
+        return recommendationsService.reasons(principal.getName(), generatedAt);
     }
 
     @GetMapping("/rated")
@@ -108,8 +134,10 @@ public class ContributionController {
     }
 
     @PostMapping("/contributions/{id}")
-    public void postVoteContribution(@RequestBody Integer vote, @PathVariable(name = "id") Integer id, Principal principal) {
+    public void postVoteContribution(@RequestBody Integer vote, @PathVariable(name = "id") Integer id,
+                                     @RequestParam(required = false) UUID visit, Principal principal) {
         usersContributionService.voteContribution(vote, id, principal);
+        analytics.vote(principal.getName(), visit, id, vote);
     }
 
     @PutMapping("/contributions")

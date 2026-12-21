@@ -10,4 +10,7 @@ export interface ApiContribution {
   source: string;
   sourceUrl: string;
   vote: number | undefined;
+  /** Why it was recommended; only present on recommendations. */
+  visit?: string;
+  reason?: string | null;
 }

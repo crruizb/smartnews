@@ -3,6 +3,7 @@ package com.github.cristianrb.smartnews.service.contributions;
 import com.github.cristianrb.smartnews.entity.Contribution;
 import com.github.cristianrb.smartnews.entity.ContributionDAO;
 import com.github.cristianrb.smartnews.repository.ContributionsRepository;
+import com.github.cristianrb.smartnews.util.PubDates;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -10,19 +11,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
 public class ContributionsServiceImpl implements ContributionsService {
-
-    /** Must match the "yyyy-MM-dd HH:mm" format used by the RSS handlers. */
-    private static final DateTimeFormatter PUB_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private ContributionsRepository contributionsRepository;
 
@@ -40,9 +34,7 @@ public class ContributionsServiceImpl implements ContributionsService {
     }
 
     private String feedUpperBound() {
-        return LocalDateTime.now(ZoneOffset.UTC)
-                .plusMinutes(futureToleranceMinutes)
-                .format(PUB_DATE_FORMAT);
+        return PubDates.nowPlusMinutes(futureToleranceMinutes);
     }
 
     @Override

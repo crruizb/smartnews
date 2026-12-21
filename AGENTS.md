@@ -6,18 +6,18 @@ Repo with two independent apps: `backend/` (Spring Boot, Java 21, Maven) and `fr
 
 ### Run
 ```bash
-docker compose -f backend/ops/docker-compose.yml up -d   # Postgres on :7000 (user/user, db smart_news)
+docker compose -f backend/ops/docker-compose.yml up -d   # Postgres + pgvector on :7000 (user/user, db smart_news)
 mvn -f backend spring-boot:run                              # app on :8080
 ```
 Default JDBC URL points at `localhost:7000/smart_news`; CI validates with `mvn -f backend clean verify`.
 
 ### Required env vars at runtime
-`OPENAI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Defaults exist for `JWT_SECRET`, `JDBC_DATABASE_*`, `FRONTEND_URL`, `BACKEND_DOMAIN`, `GOOGLE_OAUTH2_REDIRECT` (see `src/main/resources/application.yml`). Missing required vars will crash startup of the AI / OAuth2 features.
+`OPENAI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Locally, put them in `backend/application-local.yml` (copy `application-local.example.yml`; git-ignored, not packaged) instead of editing `application.yml`. Defaults exist for `JWT_SECRET`, `JDBC_DATABASE_*`, `FRONTEND_URL`, `BACKEND_DOMAIN`, `GOOGLE_OAUTH2_REDIRECT` (see `src/main/resources/application.yml`). Missing required vars will crash startup of the AI / OAuth2 features.
 
 ### Layout
 - Package root: `com.github.cristianrb.smartnews`
 - `rest/` — controllers (`AuthController`, `ContributionController`)
-- `service/contributions/` — domain services; `service/ai/` — Spring AI (`gpt-4o-mini`) + MCP recommendation/tool-calling
+- `service/contributions/` — domain services; `service/ai/` — recommendations: OpenAI embeddings (`text-embedding-3-small`) in pgvector (`contribution_embeddings`), taste profile + MMR ranking (`RecommendationRanker`), optional async `gpt-6-luna` re-rank with reasons (strict structured output, reasoning effort `none`) (`LlmRecommendationReranker`). Tuned via `app.recommendations.*`
 - `handler/` — one `*Handler` per newspaper source (ABC, El País, El Mundo, Marca, La Vanguardia, NYTimes, …); `GenericHandler` is the base
 - `rss/RSSDownloader` — scheduled RSS fetch
 - `auth/` — OAuth2 (Google) + JWT (`JwtTokenProvider`, `JwtTokenFilter`, `CORSFilter`)
@@ -25,10 +25,10 @@ Default JDBC URL points at `localhost:7000/smart_news`; CI validates with `mvn -
 - `config/` — `WebSecurityConfig`, `CorsConfig`, `SpringContextConfig`
 
 ### Migrations (Flyway)
-`src/main/resources/db/migration/V00x__*.sql`. Flyway is enabled with `validate-on-migrate`. Never edit an existing migration — add a new `V006__…` file. Schema changes must be reflected on `entity/` classes too.
+`src/main/resources/db/migration/V00x__*.sql`. Flyway is enabled with `validate-on-migrate`. Never edit an existing migration — add the next `V0NN__…` file. Migrations need the `vector` and `pg_trgm` extensions (Supabase has both). Schema changes must be reflected on `entity/` classes too.
 
 ### Tests
-Only `ContributionControllerTests`, `ContributionsServiceTests` (JUnit + Mockito). Run one: `mvn -f backend test -Dtest=ContributionsServiceTests`. Backend tests run against the real Postgres in CI only when the context loads; most tests are unit-level with Mockito — do not assume a live DB is available locally without `docker compose up`.
+`ContributionControllerTests`, `ContributionsServiceTests`, `service/ai/RecommendationRankerTests` (JUnit + Mockito, no DB). Run one: `mvn -f backend test -Dtest=ContributionsServiceTests`. Backend tests run against the real Postgres in CI only when the context loads; most tests are unit-level with Mockito — do not assume a live DB is available locally without `docker compose up`.
 
 ### Deploy
 CI (`.github/workflows/ci.yml`) builds on push to `master` and PRs; on `master` it pushes a Docker image to DockerHub using the pre-built `target/*.jar`. Local `Dockerfile` just wraps an already-built jar (`mvn package` first) — it does not build inside the image.

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { LogOut } from "lucide-react";
+import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { canViewAnalytics } from "../services/apiContributions";
+import { ChartNoAxesCombined, LogOut } from "lucide-react";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { getLogoutUrl } from "../services/apiContributions";
@@ -12,6 +15,13 @@ interface AccountMenuProps {
 export default function AccountMenu({ username }: AccountMenuProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const { data: admin } = useQuery({
+    queryKey: ["admin-access", username],
+    queryFn: canViewAnalytics,
+    enabled: isOpen,
+    staleTime: 60_000,
+    retry: false,
+  });
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,6 +81,12 @@ export default function AccountMenu({ username }: AccountMenuProps) {
               {username}
             </p>
           </div>
+          {admin && (
+            <Link to="/admin/analytics" role="menuitem" onClick={() => setIsOpen(false)}
+              className="flex items-center gap-2.5 px-4 py-3 text-sm font-medium hover:bg-accent-soft">
+              <ChartNoAxesCombined size={16} /> {t("account.analytics", "Analytics")}
+            </Link>
+          )}
           <button
             type="button"
             role="menuitem"

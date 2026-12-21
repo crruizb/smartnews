@@ -1,6 +1,6 @@
 package com.github.cristianrb.smartnews.rss;
 
-import com.github.cristianrb.smartnews.config.SpringContextConfig;
+import com.github.cristianrb.smartnews.service.analytics.AnalyticsRecorder;
 import com.github.cristianrb.smartnews.entity.Contribution;
 import com.github.cristianrb.smartnews.handler.*;
 import com.github.cristianrb.smartnews.service.contributions.ContributionsService;
@@ -22,16 +22,17 @@ public class RSSDownloader {
 
     private static final Logger log = LoggerFactory.getLogger(RSSDownloader.class);
     private List<Pair<String, GenericHandler>> sources;
-    private ContributionsService contributionsService;
+    private final ContributionsService contributionsService;
+    private final AnalyticsRecorder analytics;
 
-    public RSSDownloader() {
-
+    public RSSDownloader(ContributionsService contributionsService, AnalyticsRecorder analytics) {
+        this.contributionsService = contributionsService;
+        this.analytics = analytics;
     }
 
     // Disabled in order to not overflow the database.
     @Scheduled(fixedRate=900000) // Every hour = (60*60*1000=3600000), minute = 60000, 15 mins = 900000
     public void downloadFromAllSources() {
-        this.contributionsService = SpringContextConfig.getBean(ContributionsService.class);
         sources = new ArrayList<Pair<String, GenericHandler>>();
         sources.add(new Pair<>("https://www.abc.es/rss/feeds/abcPortada.xml", new ABCHandler()));
         sources.add(new Pair<>("https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada", new ElPaisHandler()));
@@ -44,7 +45,10 @@ public class RSSDownloader {
         System.out.println("Start downloading news...");
         for (Pair<String, GenericHandler> pair : sources) {
             System.out.println("Downloading " + pair.getKey());
+            long start = System.nanoTime();
             List<Contribution> contributionList = downloadNews(pair.getKey(), pair.getValue());
+            analytics.rss(pair.getValue().getClass().getSimpleName().replace("Handler", ""),
+                    contributionList == null ? null : contributionList.size(), start);
             if (contributionList != null) {
                 contributionsFromAllSources.addAll(contributionList);
             }

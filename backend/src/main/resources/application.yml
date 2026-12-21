@@ -1,11 +1,33 @@
 spring:
+  http:
+    client:
+      connect-timeout: ${HTTP_CONNECT_TIMEOUT:3s}
+      read-timeout: ${HTTP_READ_TIMEOUT:20s}
+  config:
+    # Local secrets (see application-local.example.yml). Both paths so it is found
+    # whether the app runs from backend/ (mvn spring-boot:run) or the repo root.
+    import:
+      - optional:file:./application-local.yml
+      - optional:file:./backend/application-local.yml
   ai:
+    retry:
+      max-attempts: ${OPENAI_MAX_ATTEMPTS:2}
+      backoff:
+        initial-interval: 500ms
+        max-interval: 2s
     openai:
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
-          model: gpt-4o-mini
-          max-tokens: 500
+          model: gpt-6-luna
+          # gpt-6-luna is a reasoning model: it rejects max-tokens (use
+          # max-completion-tokens) and only accepts a custom temperature with
+          # reasoning effort "none".
+          reasoning-effort: none
+          max-completion-tokens: 500
+      embedding:
+        options:
+          model: text-embedding-3-small
   security:
     oauth2:
       client:
@@ -52,3 +74,23 @@ app:
     # Articles dated further ahead than this are treated as feed errors and
     # excluded from the feed. Raise it if source timezones cause skew.
     futureToleranceMinutes: ${NEWS_FUTURE_TOLERANCE_MINUTES:0}
+  recommendations:
+    # How many articles a user's recommendation list holds.
+    size: ${RECOMMENDATIONS_SIZE:30}
+    # Only articles published within this window are recommended.
+    windowHours: ${RECOMMENDATIONS_WINDOW_HOURS:72}
+    # A stored list is recomputed after this long (voting also invalidates it).
+    ttlMinutes: ${RECOMMENDATIONS_TTL_MINUTES:360}
+    # Re-rank the list with the chat model and attach a short reason per item.
+    llmRerank: ${RECOMMENDATIONS_LLM_RERANK:true}
+    retentionDays: ${EMBEDDING_RETENTION_DAYS:30}
+  analytics:
+    admins: ${ANALYTICS_ADMIN_EMAILS:}
+    retentionDays: ${ANALYTICS_RETENTION_DAYS:90}
+
+# Metrics are exposed through the authenticated dashboard only.
+management:
+  endpoints:
+    web:
+      exposure:
+        exclude: "*"
